@@ -67,15 +67,15 @@
                         <div class="col-md-4">
                             <label class="form-label font-weight-bold d-block">IS Service</label>
                             <select class="form-select" name="is_service">
-                                <option value="Y" {{ old('is_service', 'Y') == 'Y' ? 'selected' : '' }}>Yes</option>
-                                <option value="N" {{ old('is_service') == 'N' ? 'selected' : '' }}>No</option>
+                                <option value="Y" {{ old('is_service', 'Y') == 'Y' ? 'selected' : '' }}>Y</option>
+                                <option value="N" {{ old('is_service') == 'N' ? 'selected' : '' }}>N</option>
                             </select>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label font-weight-bold d-block">Active</label>
                             <select class="form-select" name="active">
-                                <option value="Y" {{ old('active', 'Y') == 'Y' ? 'selected' : '' }}>Yes</option>
-                                <option value="N" {{ old('active') == 'N' ? 'selected' : '' }}>No</option>
+                                <option value="Y" {{ old('active', 'Y') == 'Y' ? 'selected' : '' }}>Y</option>
+                                <option value="N" {{ old('active') == 'N' ? 'selected' : '' }}>N</option>
                             </select>
                         </div>
                     </div>
