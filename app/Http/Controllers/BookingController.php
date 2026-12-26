@@ -117,7 +117,10 @@ class BookingController extends Controller
     public function create()
     {
         $nextBookingNo = $this->generateNextBookingNo();
-        $addresses = \App\Models\Address::orderBy('CompanyName')->get(['Id', 'CompanyName', 'AccountCode']);
+        $addresses = \App\Models\Address::whereNotNull('CompanyName')
+            ->where('CompanyName', '!=', '')
+            ->orderBy('CompanyName')
+            ->get(['Id', 'CompanyName', 'AccountCode']);
         return view('bookings.create', compact('nextBookingNo', 'addresses'));
     }
 
@@ -197,7 +200,10 @@ class BookingController extends Controller
      */
     public function edit(Booking $booking)
     {
-        $addresses = \App\Models\Address::orderBy('CompanyName')->get(['Id', 'CompanyName', 'AccountCode']);
+        $addresses = \App\Models\Address::whereNotNull('CompanyName')
+            ->where('CompanyName', '!=', '')
+            ->orderBy('CompanyName')
+            ->get(['Id', 'CompanyName', 'AccountCode']);
         return view('bookings.edit', compact('booking', 'addresses'));
     }
 

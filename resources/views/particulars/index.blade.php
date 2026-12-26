@@ -62,8 +62,8 @@
                                 <td class="py-3 px-3">{{ $particular->cgst }}</td>
                                 <td class="py-3 px-3">{{ $particular->sgst }}</td>
                                 <td class="py-3 px-3">{{ $particular->except_particulars ? 'Y' : 'N' }}</td>
-                                <td class="py-3 px-3">{{ $particular->is_service === 'Y' ? 'Yes' : 'No' }}</td>
-                                <td class="py-3 px-3">{{ $particular->active === 'Y' ? 'Yes' : 'No' }}</td>
+                                <td class="py-3 px-3">{{ $particular->is_service === 'Y' ? 'Y' : 'N' }}</td>
+                                <td class="py-3 px-3">{{ $particular->active === 'Y' ? 'Y' : 'N' }}</td>
                                 <td class="py-3 px-3 text-nowrap">
                                     <div class="d-flex align-items-center gap-2">
                                         <a href="{{ route('particulars.show', $particular->id) }}" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" title="View">

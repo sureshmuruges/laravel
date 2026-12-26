@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Address;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class AddressController extends Controller
 {
@@ -115,6 +116,10 @@ class AddressController extends Controller
     {
         $validatedData = $this->validateAddress($request);
 
+        if (empty($validatedData['CreateBy'])) {
+            $validatedData['CreateBy'] = Auth::user()->name ?? 'System';
+        }
+
         Address::create($validatedData);
 
         return redirect()->route('addresses.index')->with('success', 'Address created successfully.');
@@ -133,6 +138,7 @@ class AddressController extends Controller
     public function update(Request $request, Address $address)
     {
         $validatedData = $this->validateAddress($request, $address->Id);
+        $validatedData['ModifyBy'] = Auth::user()->name ?? 'System';
 
         $address->update($validatedData);
 
@@ -151,53 +157,70 @@ class AddressController extends Controller
      */
     private function validateAddress(Request $request, $id = null)
     {
-        $isIndia = $request->input('Country') === 'India';
+        $isIndia = strcasecmp(trim((string) $request->input('Country')), 'India') === 0;
 
         if ($isIndia) {
             // India – all address fields are REQUIRED
             $rules = [
-                'Type' => 'nullable|string',
+                'Type' => 'nullable|string|max:50',
                 'AccountCode' => 'nullable|string|max:10',
                 'CompanyName' => 'required|string|max:100',
                 'ALine1' => 'required|string|max:100',
                 'ALine2' => 'required|string|max:100',
                 'Location' => 'required|string|max:100',
                 'Pincode' => 'required|digits:6',
-                'Country' => 'required|string',
-                'State' => 'required|string',
-                'StateCode' => 'required|string',
+                'Country' => 'required|string|max:50',
+                'State' => 'required|string|max:50',
+                'StateCode' => 'required|string|max:10',
                 'GSTNo' => 'required|string|max:16',
                 'PAN' => 'nullable|string|max:15',
                 'Email' => 'nullable|email|max:100',
                 'ContactName' => 'nullable|string|max:100',
                 'Phone' => 'nullable|string|max:50',
-                'CreditDays' => 'nullable|integer',
+                'CreditDays' => 'nullable|integer|min:0',
                 'CreateBy' => 'nullable|string|max:50',
             ];
         } else {
             // Other than India – address fields are OPTIONAL, ALine1/ALine2 max 60 chars
             $rules = [
-                'Type' => 'nullable|string',
+                'Type' => 'nullable|string|max:50',
                 'AccountCode' => 'nullable|string|max:10',
                 'CompanyName' => 'required|string|max:100',
                 'ALine1' => 'nullable|string|max:60',
                 'ALine2' => 'nullable|string|max:60',
                 'Location' => 'nullable|string|max:100',
-                'Pincode' => 'nullable|string',
-                'Country' => 'required|string',
-                'State' => 'nullable|string',
-                'StateCode' => 'nullable|string',
-                'GSTNo' => 'nullable|string',
+                'Pincode' => 'nullable|string|max:16',
+                'Country' => 'required|string|max:50',
+                'State' => 'nullable|string|max:50',
+                'StateCode' => 'nullable|string|max:10',
+                'GSTNo' => 'nullable|string|max:16',
                 'PAN' => 'nullable|string|max:15',
                 'Email' => 'nullable|email|max:100',
                 'ContactName' => 'nullable|string|max:100',
                 'Phone' => 'nullable|string|max:50',
-                'CreditDays' => 'nullable|integer',
+                'CreditDays' => 'nullable|integer|min:0',
                 'CreateBy' => 'nullable|string|max:50',
             ];
         }
 
-        $validatedData = $request->validate($rules);
+        $messages = [
+            'CompanyName.required' => 'Company Name is required.',
+            'Country.required' => 'Please select a country.',
+            'ALine1.required' => 'Address Line 1 is required for India.',
+            'ALine2.required' => 'Address Line 2 is required for India.',
+            'Location.required' => 'Location is required for India.',
+            'Pincode.required' => 'Pincode is required for India.',
+            'Pincode.digits' => 'Pincode must be exactly 6 digits.',
+            'State.required' => 'Please select a state for India.',
+            'StateCode.required' => 'State Code is required for India.',
+            'GSTNo.required' => 'GST No is required for India.',
+            'GSTNo.max' => 'GST No may not be greater than 16 characters.',
+            'Email.email' => 'Please enter a valid email address.',
+            'CreditDays.integer' => 'Credit Days must be a whole number.',
+            'CreditDays.min' => 'Credit Days cannot be negative.',
+        ];
+
+        $validatedData = $request->validate($rules, $messages);
 
         // --- Defaults & overrides ---
 
@@ -206,22 +229,22 @@ class AddressController extends Controller
             $validatedData['Type'] = 'client';
         }
 
-        // 2. AccountCode: auto-generate if not provided (only on creation usually, but we'll check if it's empty)
+        // 2. AccountCode: auto-generate if not provided
         if (empty($validatedData['AccountCode'])) {
             $validatedData['AccountCode'] = $this->generateNextAccountCode();
         }
 
-        // 3. CreditDays defaults to 30
-        if (empty($validatedData['CreditDays'])) {
+        // 3. CreditDays defaults to 30 (preserve explicit 0)
+        if (!isset($validatedData['CreditDays']) || $validatedData['CreditDays'] === '') {
             $validatedData['CreditDays'] = 30;
         }
 
         // 4. Non-India overrides
         if (!$isIndia) {
-            $validatedData['GSTNo'] = 'URD';
+            $validatedData['GSTNo'] = 'URP';
             $validatedData['Pincode'] = '999999';
-            $validatedData['StateCode'] = '91';
-            $validatedData['State'] = '';
+            $validatedData['StateCode'] = '96';
+            $validatedData['State'] = 'OTHER THAN INDIA';
         }
 
         return $validatedData;

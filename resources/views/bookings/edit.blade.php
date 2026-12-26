@@ -45,29 +45,41 @@
 
             <div class="col-md-4">
                 <label for="companyname" class="form-label">Company Name</label>
-                <input type="text" name="companyname" id="companyname" class="form-control shadow-sm" list="addressNameList" value="{{ $booking->companyname }}">
+                <div class="position-relative">
+                    <div class="input-group shadow-sm">
+                        <input type="text" name="companyname" id="companyname" class="form-control" autocomplete="off" value="{{ old('companyname', $booking->companyname) }}" placeholder="Search Or Type...">
+                        <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-toggle-dropdown="companyname" aria-label="Show companies"></button>
+                    </div>
+                    <div class="dropdown-menu w-100 shadow-sm overflow-auto" id="companyname_dropdown" style="max-height: 240px;"></div>
+                </div>
             </div>
 
             <div class="col-md-4">
                 <label for="shipper" class="form-label">Shipper</label>
-                <input type="text" name="shipper" id="shipper" class="form-control shadow-sm" list="addressNameList" value="{{ $booking->shipper }}">
+                <div class="position-relative">
+                    <div class="input-group shadow-sm">
+                        <input type="text" name="shipper" id="shipper" class="form-control" autocomplete="off" value="{{ old('shipper', $booking->shipper) }}" placeholder="Search Or Type...">
+                        <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-toggle-dropdown="shipper" aria-label="Show shippers"></button>
+                    </div>
+                    <div class="dropdown-menu w-100 shadow-sm overflow-auto" id="shipper_dropdown" style="max-height: 240px;"></div>
+                </div>
             </div>
 
             <div class="col-md-4">
                 <label for="Consignee" class="form-label">Consignee</label>
-                <input type="text" name="Consignee" id="Consignee" class="form-control shadow-sm" list="addressNameList" value="{{ $booking->Consignee }}">
+                <div class="position-relative">
+                    <div class="input-group shadow-sm">
+                        <input type="text" name="Consignee" id="Consignee" class="form-control" autocomplete="off" value="{{ old('Consignee', $booking->Consignee) }}" placeholder="Search Or Type...">
+                        <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-toggle-dropdown="Consignee" aria-label="Show consignees"></button>
+                    </div>
+                    <div class="dropdown-menu w-100 shadow-sm overflow-auto" id="Consignee_dropdown" style="max-height: 240px;"></div>
+                </div>
             </div>
 
-            <datalist id="addressNameList">
-                @foreach ($addresses as $addr)
-                    <option value="{{ $addr->CompanyName }}"></option>
-                @endforeach
-            </datalist>
-
             {{-- Acode fields are auto-filled from the selected address above; kept out of the UI per request, still saved to DB. --}}
-            <input type="hidden" name="accode_companyname" id="accode_companyname" value="{{ $booking->accode_companyname }}">
-            <input type="hidden" name="acode_Shipper" id="acode_Shipper" value="{{ $booking->acode_Shipper }}">
-            <input type="hidden" name="accode_consignee" id="accode_consignee" value="{{ $booking->accode_consignee }}">
+            <input type="hidden" name="accode_companyname" id="accode_companyname" value="{{ old('accode_companyname', $booking->accode_companyname) }}">
+            <input type="hidden" name="acode_Shipper" id="acode_Shipper" value="{{ old('acode_Shipper', $booking->acode_Shipper) }}">
+            <input type="hidden" name="accode_consignee" id="accode_consignee" value="{{ old('accode_consignee', $booking->accode_consignee) }}">
         </div>
 
         <div class="row g-4 mb-5">
@@ -235,23 +247,166 @@
 
 <script>
     (function () {
-        var addressByName = {};
-        @foreach ($addresses as $addr)
-            addressByName[{{ Illuminate\Support\Js::from(strtolower($addr->CompanyName)) }}] = {{ Illuminate\Support\Js::from($addr->AccountCode) }};
-        @endforeach
+        var addresses = @json($addresses->map(fn ($addr) => [
+            'name' => trim((string) $addr->CompanyName),
+            'code' => trim((string) $addr->AccountCode),
+        ])->values());
 
-        function wireAutoPopulate(textFieldId, hiddenFieldId) {
-            var textField = document.getElementById(textFieldId);
-            var hiddenField = document.getElementById(hiddenFieldId);
-            textField.addEventListener('input', function () {
-                var match = addressByName[this.value.trim().toLowerCase()];
-                if (match) hiddenField.value = match;
+        var addressByName = {};
+        addresses.forEach(function (addr) {
+            if (addr.name) {
+                addressByName[addr.name.toLowerCase()] = addr.code;
+            }
+        });
+
+        function wireSearchableDropdown(textFieldId, hiddenFieldId) {
+            var input = document.getElementById(textFieldId);
+            var hidden = document.getElementById(hiddenFieldId);
+            var menu = document.getElementById(textFieldId + '_dropdown');
+            var toggleBtn = document.querySelector('[data-toggle-dropdown="' + textFieldId + '"]');
+            if (!input || !hidden || !menu) return;
+
+            var activeIndex = -1;
+            var currentItems = [];
+
+            function closeMenu() {
+                menu.classList.remove('show');
+                activeIndex = -1;
+            }
+
+            function renderList(filterText) {
+                var q = (filterText || '').trim().toLowerCase();
+                var matches = q
+                    ? addresses.filter(function (a) {
+                        return a.name.toLowerCase().indexOf(q) !== -1 ||
+                            a.code.toLowerCase().indexOf(q) !== -1;
+                    })
+                    : addresses;
+
+                var maxVisible = 50;
+                currentItems = matches.slice(0, maxVisible);
+                activeIndex = -1;
+                menu.innerHTML = '';
+
+                if (currentItems.length === 0) {
+                    var empty = document.createElement('div');
+                    empty.className = 'dropdown-item-text text-muted small py-2';
+                    empty.textContent = 'No matching company found';
+                    menu.appendChild(empty);
+                } else {
+                    currentItems.forEach(function (addr, idx) {
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'dropdown-item d-flex justify-content-between align-items-center gap-2 py-2';
+                        btn.dataset.index = idx;
+
+                        var nameSpan = document.createElement('span');
+                        nameSpan.className = 'text-truncate';
+                        nameSpan.textContent = addr.name;
+                        btn.appendChild(nameSpan);
+
+                        if (addr.code) {
+                            var codeBadge = document.createElement('span');
+                            codeBadge.className = 'badge bg-light text-dark border';
+                            codeBadge.textContent = addr.code;
+                            btn.appendChild(codeBadge);
+                        }
+
+                        btn.addEventListener('mousedown', function (e) {
+                            e.preventDefault();
+                            selectItem(addr);
+                        });
+                        menu.appendChild(btn);
+                    });
+
+                    if (matches.length > maxVisible) {
+                        var hint = document.createElement('div');
+                        hint.className = 'dropdown-item-text text-muted small border-top pt-2';
+                        hint.textContent = 'Showing ' + maxVisible + ' of ' + matches.length + '. Keep typing to narrow results.';
+                        menu.appendChild(hint);
+                    }
+                }
+
+                menu.classList.add('show');
+            }
+
+            function selectItem(addr) {
+                input.value = addr.name;
+                hidden.value = addr.code || '';
+                closeMenu();
+            }
+
+            function updateHighlight() {
+                var buttons = menu.querySelectorAll('button.dropdown-item');
+                buttons.forEach(function (btn, idx) {
+                    btn.classList.toggle('active', idx === activeIndex);
+                    if (idx === activeIndex) {
+                        btn.scrollIntoView({ block: 'nearest' });
+                    }
+                });
+            }
+
+            input.addEventListener('focus', function () {
+                renderList(this.value);
             });
+
+            input.addEventListener('input', function () {
+                var match = addressByName[this.value.trim().toLowerCase()];
+                hidden.value = match || '';
+                renderList(this.value);
+            });
+
+            input.addEventListener('keydown', function (e) {
+                if (!menu.classList.contains('show')) {
+                    if (e.key === 'ArrowDown') {
+                        renderList(this.value);
+                        e.preventDefault();
+                    }
+                    return;
+                }
+
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (currentItems.length > 0) {
+                        activeIndex = (activeIndex + 1) % currentItems.length;
+                        updateHighlight();
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (currentItems.length > 0) {
+                        activeIndex = (activeIndex - 1 + currentItems.length) % currentItems.length;
+                        updateHighlight();
+                    }
+                } else if (e.key === 'Enter') {
+                    if (activeIndex >= 0 && currentItems[activeIndex]) {
+                        e.preventDefault();
+                        selectItem(currentItems[activeIndex]);
+                    }
+                } else if (e.key === 'Escape') {
+                    closeMenu();
+                }
+            });
+
+            input.addEventListener('blur', function () {
+                setTimeout(closeMenu, 150);
+            });
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    if (menu.classList.contains('show')) {
+                        closeMenu();
+                    } else {
+                        input.focus();
+                        renderList('');
+                    }
+                });
+            }
         }
 
-        wireAutoPopulate('companyname', 'accode_companyname');
-        wireAutoPopulate('shipper', 'acode_Shipper');
-        wireAutoPopulate('Consignee', 'accode_consignee');
+        wireSearchableDropdown('companyname', 'accode_companyname');
+        wireSearchableDropdown('shipper', 'acode_Shipper');
+        wireSearchableDropdown('Consignee', 'accode_consignee');
     })();
 </script>
 @endsection
